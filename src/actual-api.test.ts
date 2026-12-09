@@ -18,7 +18,9 @@ describe('initActualApi syncing', () => {
   beforeEach(async () => {
     resetActualConnectionForTests();
     vi.clearAllMocks();
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.sync).mockResolvedValue(undefined as never);
     process.env.ACTUAL_SERVER_URL = 'https://example.invalid';
     process.env.ACTUAL_PASSWORD = 'secret';
@@ -89,7 +91,9 @@ describe('actual-api wrappers delegate through the connection', () => {
   beforeEach(() => {
     resetActualConnectionForTests();
     vi.clearAllMocks();
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.sync).mockResolvedValue(undefined as never);
     process.env.ACTUAL_SERVER_URL = 'https://example.invalid';
     process.env.ACTUAL_PASSWORD = 'secret';

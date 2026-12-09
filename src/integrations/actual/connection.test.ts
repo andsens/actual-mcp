@@ -27,7 +27,9 @@ describe('ActualConnection.ensureReady', () => {
     resetActualConnectionForTests();
     vi.clearAllMocks();
     vi.mocked(api.init).mockResolvedValue(undefined as never);
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.downloadBudget).mockResolvedValue(undefined as never);
     vi.mocked(api.shutdown).mockResolvedValue(undefined as never);
     process.env.ACTUAL_SERVER_URL = 'https://example.invalid';
@@ -85,7 +87,9 @@ describe('ActualConnection sync-if-stale', () => {
     vi.clearAllMocks();
     vi.useFakeTimers();
     vi.mocked(api.init).mockResolvedValue(undefined as never);
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.downloadBudget).mockResolvedValue(undefined as never);
     vi.mocked(api.sync).mockResolvedValue(undefined as never);
     process.env.ACTUAL_SERVER_URL = 'https://example.invalid';
@@ -142,7 +146,9 @@ describe('ActualConnection.run', () => {
     resetActualConnectionForTests();
     vi.clearAllMocks();
     vi.mocked(api.init).mockResolvedValue(undefined as never);
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.downloadBudget).mockResolvedValue(undefined as never);
     process.env.ACTUAL_SERVER_URL = 'https://example.invalid';
     process.env.ACTUAL_PASSWORD = 'secret';
@@ -194,7 +200,9 @@ describe('ActualConnection.drainAndClose', () => {
     resetActualConnectionForTests();
     vi.clearAllMocks();
     vi.mocked(api.init).mockResolvedValue(undefined as never);
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.downloadBudget).mockResolvedValue(undefined as never);
     vi.mocked(api.shutdown).mockResolvedValue(undefined as never);
     process.env.ACTUAL_SERVER_URL = 'https://example.invalid';
@@ -283,6 +291,29 @@ describe('ActualConnection.drainAndClose', () => {
     const conn = getActualConnection();
     await conn.drainAndClose();
     expect(api.shutdown).not.toHaveBeenCalled();
+  });
+
+  it('downloads the first budget by its sync ID when ACTUAL_BUDGET_SYNC_ID is not set', async () => {
+    delete process.env.ACTUAL_BUDGET_SYNC_ID;
+    await getActualConnection().ensureReady();
+    expect(api.downloadBudget).toHaveBeenCalledWith('group-1', undefined);
+  });
+
+  it('downloads the budget of ACTUAL_BUDGET_SYNC_ID when it is set', async () => {
+    process.env.ACTUAL_BUDGET_SYNC_ID = 'group-from-env';
+    try {
+      await getActualConnection().ensureReady();
+      expect(api.downloadBudget).toHaveBeenCalledWith('group-from-env', undefined);
+    } finally {
+      delete process.env.ACTUAL_BUDGET_SYNC_ID;
+    }
+  });
+
+  it('fails with a clear error when no budget has a sync ID', async () => {
+    delete process.env.ACTUAL_BUDGET_SYNC_ID;
+    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'local-only', name: 'Local' }] as never);
+    await expect(getActualConnection().ensureReady()).rejects.toThrow(/ACTUAL_BUDGET_SYNC_ID/);
+    expect(api.downloadBudget).not.toHaveBeenCalled();
   });
 
   it('still shuts the API down when init opened a handle but a later step failed', async () => {

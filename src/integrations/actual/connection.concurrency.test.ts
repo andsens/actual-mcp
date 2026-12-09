@@ -30,7 +30,9 @@ describe('ActualConnection lifecycle ordering', () => {
     resetActualConnectionForTests();
     vi.resetAllMocks();
     vi.mocked(api.init).mockResolvedValue(undefined as never);
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.downloadBudget).mockResolvedValue(undefined as never);
     vi.mocked(api.sync).mockResolvedValue(undefined as never);
     vi.mocked(api.shutdown).mockResolvedValue(undefined as never);

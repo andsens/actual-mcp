@@ -25,7 +25,9 @@ describe('overlapping tool calls over MCP', () => {
   beforeEach(() => {
     resetActualConnectionForTests();
     vi.resetAllMocks();
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.downloadBudget).mockResolvedValue(undefined as never);
     vi.mocked(api.sync).mockResolvedValue(undefined as never);
     vi.mocked(api.getAccounts).mockResolvedValue([

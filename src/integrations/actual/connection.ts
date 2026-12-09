@@ -195,7 +195,11 @@ export class ActualConnection {
         throw new Error('No budgets found. Please create a budget in Actual first.');
       }
 
-      const budgetId: string = process.env.ACTUAL_BUDGET_SYNC_ID || budgets[0].cloudFileId || budgets[0].id || '';
+      // Reason: api.downloadBudget looks the budget up by its sync ID, which is the groupId of a budget file.
+      const budgetId = process.env.ACTUAL_BUDGET_SYNC_ID || budgets.find((budget) => budget.groupId)?.groupId;
+      if (!budgetId) {
+        throw new Error('No budget with a sync ID found. Set ACTUAL_BUDGET_SYNC_ID to the sync ID of your budget.');
+      }
       console.error(`Loading budget: ${budgetId}`);
       await api.downloadBudget(
         budgetId,

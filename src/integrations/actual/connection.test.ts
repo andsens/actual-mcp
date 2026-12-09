@@ -88,7 +88,9 @@ describe('ActualConnection amount formatting', () => {
     resetActualConnectionForTests();
     vi.clearAllMocks();
     vi.mocked(api.init).mockResolvedValue(undefined as never);
-    vi.mocked(api.getBudgets).mockResolvedValue([{ id: 'budget-1', cloudFileId: 'cloud-1' }] as never);
+    vi.mocked(api.getBudgets).mockResolvedValue([
+      { id: 'budget-1', cloudFileId: 'cloud-1', groupId: 'group-1' },
+    ] as never);
     vi.mocked(api.downloadBudget).mockResolvedValue(undefined as never);
     vi.mocked(api.shutdown).mockResolvedValue(undefined as never);
     process.env.ACTUAL_SERVER_URL = 'https://example.invalid';

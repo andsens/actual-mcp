@@ -145,21 +145,23 @@ const drainConnection = async (): Promise<void> => {
   }
 };
 
-const onShutdownSignal = (shutdown: (signal: string) => Promise<void>): void => {
-  for (const signal of ['SIGINT', 'SIGTERM'] as const) {
-    process.on(signal, () => {
-      if (shuttingDown) process.exit(1);
-      shuttingDown = true;
-      // Reason: shutdown()'s promise is otherwise discarded, so a throw inside it would
-      // only surface as an "unhandled rejection" -- which the handler below logs and
-      // swallows -- leaving the process running forever instead of exiting. Contain the
-      // error here and force the exit ourselves.
-      shutdown(signal).catch((err: unknown) => {
-        console.error(`Error during shutdown: ${toErrorMessage(err)}`);
-        process.exit(1);
-      });
+const onShutdownSignal = (shutdown: (signal: string) => Promise<void>): ((reason: string) => void) => {
+  const trigger = (reason: string): void => {
+    if (shuttingDown) process.exit(1);
+    shuttingDown = true;
+    // Reason: shutdown()'s promise is otherwise discarded, so a throw inside it would
+    // only surface as an "unhandled rejection" -- which the handler below logs and
+    // swallows -- leaving the process running forever instead of exiting. Contain the
+    // error here and force the exit ourselves.
+    shutdown(reason).catch((err: unknown) => {
+      console.error(`Error during shutdown: ${toErrorMessage(err)}`);
+      process.exit(1);
     });
+  };
+  for (const signal of ['SIGINT', 'SIGTERM', 'SIGHUP'] as const) {
+    process.on(signal, () => trigger(signal));
   }
+  return trigger;
 };
 
 // Reason: a rejection or throw from anywhere in the process (e.g. an unawaited async
@@ -445,7 +447,13 @@ async function main(): Promise<void> {
       await drainConnection();
       process.exit(0);
     };
-    onShutdownSignal(shutdown);
+    const triggerShutdown = onShutdownSignal(shutdown);
+    // Reason: a stdio client that goes away closes our stdin, often without a signal (a
+    // wrapper script may die first and leave us orphaned). The timers of @actual-app/api
+    // would keep the process alive forever, so treat the end of stdin as a shutdown.
+    process.stdin.once('end', () => {
+      if (!shuttingDown) triggerShutdown('stdin closed');
+    });
   }
 }
 

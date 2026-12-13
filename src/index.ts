@@ -164,6 +164,20 @@ const onShutdownSignal = (shutdown: (signal: string) => Promise<void>): ((reason
   return trigger;
 };
 
+// Reason: once the client is gone, a write to stdout or stderr fails with EPIPE, and the
+// stream emits that error asynchronously. Unhandled, it reaches the uncaughtException
+// handler below, whose log to the dead stderr fails the same way: the process spins at a
+// full core for good. Nobody is left to serve, so exit.
+const isBrokenPipe = (err: unknown): boolean => {
+  const code = (err as NodeJS.ErrnoException | null)?.code;
+  return code === 'EPIPE' || code === 'ERR_STREAM_DESTROYED';
+};
+for (const stream of [process.stdout, process.stderr]) {
+  stream.on('error', (err) => {
+    if (isBrokenPipe(err)) process.exit(0);
+  });
+}
+
 // Reason: a rejection or throw from anywhere in the process (e.g. an unawaited async
 // side-effect inside @actual-app/api, see s-stefanov/actual-mcp#150 and #95) otherwise
 // terminates the whole server. That kills every in-flight tool call and, over stdio,
@@ -454,6 +468,11 @@ async function main(): Promise<void> {
     process.stdin.once('end', () => {
       if (!shuttingDown) triggerShutdown('stdin closed');
     });
+    // Reason: the transport also closes on its own, e.g. when it fails to read a message.
+    // It then pauses stdin, so 'end' never fires: shut down when the transport closes.
+    server.onclose = () => {
+      if (!shuttingDown) triggerShutdown('transport closed');
+    };
   }
 }
 
